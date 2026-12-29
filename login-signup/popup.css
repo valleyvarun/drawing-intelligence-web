@@ -78,3 +78,28 @@
   padding: 12px;
   font-size: 1rem;
 }
+
+.account-message,
+.account-error {
+  margin: 0;
+  color: var(--accent);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.account-message:empty,
+.account-error:empty {
+  display: none;
+}
+
+.account-error {
+  grid-column: 1 / -1;
+  text-align: right;
+}
+
+.account-popup button:disabled,
+.header-login:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
