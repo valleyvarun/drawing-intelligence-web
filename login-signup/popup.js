@@ -1,6 +1,11 @@
-function setupAccountPopup(auth, configurationError = "") {
+function setupAccountPopup(client, configurationError = "") {
+  const auth = client?.auth;
+  const updatePhoto = client && setupProfilePhoto(client);
   const headerButton = document.querySelector(".header-login");
   const headerError = document.querySelector(".account-error");
+  const account = document.querySelector(".header-account");
+  const address = account.querySelector(".header-email");
+  const adminLabel = account.querySelector(".header-admin");
   const dialog = document.createElement("dialog");
   dialog.className = "account-popup";
   dialog.setAttribute("aria-label", "Login or signup");
@@ -34,6 +39,8 @@ function setupAccountPopup(auth, configurationError = "") {
   const action = dialog.querySelector(".button");
   let signedIn = false;
   let pending = false;
+  let accountId = null;
+  let adminCheck = 0;
 
   function selectMode(selected) {
     const signup = selected === modes[1];
@@ -49,8 +56,39 @@ function setupAccountPopup(auth, configurationError = "") {
     action.textContent = selected.textContent;
   }
 
+  function updateAdminLabel(userId) {
+    const check = ++adminCheck;
+    if (userId !== accountId) adminLabel.hidden = true;
+    accountId = userId;
+    if (!userId) return;
+
+    // Wait for Supabase to release its auth lock. Ignore results from an
+    // earlier session, including requests still running at sign-out.
+    setTimeout(async () => {
+      if (check !== adminCheck) return;
+      let isAdmin = false;
+      try {
+        const { data, error } = await client.rpc("is_site_admin");
+        if (error) throw error;
+        isAdmin = data === true;
+      } catch (error) {
+        if (check !== adminCheck) return;
+        // Distinguish a missing database setup from a normal non-admin user.
+        console.warn(error?.code === "PGRST202"
+          ? "Admin lookup unavailable. Apply supabase/migrations/202612290002_admin_label.sql."
+          : "Could not check admin status.", error?.code || "connection error");
+      }
+      if (check === adminCheck) adminLabel.hidden = !isAdmin;
+    }, 0);
+  }
+
   function updateSession(session) {
-    signedIn = Boolean(session);
+    const user = session?.user;
+    signedIn = Boolean(user);
+    account.hidden = !signedIn;
+    address.textContent = user?.email || "";
+    updateAdminLabel(user?.id);
+    updatePhoto?.(user);
     headerButton.textContent = signedIn ? "Sign Out" : "Login / Signup";
     headerButton.setAttribute("aria-haspopup", signedIn ? "false" : "dialog");
     headerButton.disabled = pending;

@@ -20,7 +20,7 @@ function initializeAuth() {
     setupAccountPopup(null, "Could not start Supabase. Check the project URL and publishable key in main.js.");
     return;
   }
-  setupAccountPopup(client.auth);
+  setupAccountPopup(client);
 }
 
 initializeAuth();

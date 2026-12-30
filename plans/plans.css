@@ -1,0 +1,244 @@
+.plans {
+  container-type: size;
+  color: var(--muted);
+}
+
+.plan-scroll {
+  display: flex;
+  overflow-y: auto;
+  height: 100%;
+  padding: clamp(16px, 5vh, 60px) clamp(16px, 4vw, 56px) max(16px, 17vh);
+}
+
+.plan-options {
+  margin: auto;
+  flex: none;
+  width: min(100%, 740px);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(20px, 2vw, 32px);
+}
+
+.plan {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  text-align: left;
+  padding: 36px clamp(20px, 3vw, 40px) 32px;
+  border: var(--frame-border);
+  background: white;
+  cursor: grab;
+  user-select: none;
+}
+
+.plan.is-front {
+  z-index: 1;
+}
+
+.plan.is-dragging {
+  box-shadow: 0 6px 18px rgb(17 17 17 / 14%);
+}
+
+.plan.is-dragging,
+.plan.is-dragging * {
+  cursor: grabbing;
+}
+
+/* Keep the benefit list available for vertical scrolling on touchscreens. */
+.plan h2,
+.plan-price,
+.plan-grip {
+  touch-action: none;
+}
+
+.plan h2,
+.plan-price {
+  width: 100%;
+}
+
+.plan-grip {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: grab;
+}
+
+.plan-grip::before {
+  content: "";
+  width: 12px;
+  height: 18px;
+  background: radial-gradient(circle, currentColor 1.5px, transparent 1.7px) 0 0 / 6px 6px;
+}
+
+.plan-grip:hover,
+.plan-grip:focus-visible,
+.plan.is-dragging .plan-grip {
+  color: var(--accent);
+}
+
+.plan-grip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -4px;
+}
+
+.plan.is-selected {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.plan h2 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -.04em;
+  text-transform: uppercase;
+}
+
+.plan-price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 20px 0 0;
+  font-size: 1.125rem;
+}
+
+.plan-price strong {
+  color: var(--ink);
+  font-size: clamp(3rem, 4vw, 3.625rem);
+  letter-spacing: -.05em;
+  line-height: 1;
+}
+
+.plan-benefits {
+  display: grid;
+  gap: 8px;
+  margin: 24px 0 28px;
+  padding: 0;
+  list-style: none;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+
+.plan-benefits li {
+  position: relative;
+  padding-left: 1.4em;
+}
+
+.plan-benefits li::before {
+  content: "";
+  position: absolute;
+  left: .2em;
+  top: .22em;
+  width: .34em;
+  height: .68em;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.plan .button {
+  text-align: center;
+  width: 100%;
+  padding: 12px;
+  border: var(--frame-border);
+  background: white;
+  color: var(--accent);
+  font-size: 1rem;
+}
+
+.plan.is-selected .button {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+}
+
+/* Leave room for the parrot to land beside the cards and for the central
+   tower to grow between them, even if the illustration is height-limited. */
+@media (min-width: 940px) {
+  .plan-options {
+    width: min(54cqw, 103cqh, calc(640px + 14cqw));
+    gap: min(14cqw, 27cqh);
+  }
+
+  .plan {
+    padding-inline: clamp(14px, 6vw - 60px, 28px);
+  }
+}
+
+@container (width < 1120px) or (height < 550px) {
+  .plan {
+    padding: 18px 14px;
+  }
+
+  .plan h2 { font-size: 1.25rem; }
+  .plan-price { font-size: 1rem; }
+  .plan-price strong { font-size: 2.5rem; }
+  .plan-benefits { gap: 4px; margin: 15px 0; }
+}
+
+/* In landscape on small displays both plans share the right-hand side. */
+@container (width >= 600px) and (aspect-ratio > 1) and ((width < 898px) or (height < 490px)) {
+  .plan-options {
+    margin-right: 0;
+    width: min(66cqw, 44cqw + 50cqh, 740px);
+    gap: 14px;
+  }
+
+  .plan-scroll { padding-block: 10px; }
+  .plan { padding: 12px; }
+  .plan-price { margin-top: 6px; }
+  .plan-benefits { gap: 3px; margin: 10px 0; }
+  .plan .button { padding: 8px; }
+}
+
+@media (max-width: 640px) {
+  .plan-scroll {
+    padding-block: 18px clamp(30vw, 100cqh - 602px, 39vw);
+  }
+
+  .plan-options {
+    gap: 12px;
+    grid-template-columns: 1fr;
+    max-width: 360px;
+  }
+
+  .plan {
+    padding: 16px;
+  }
+
+  .plan h2 {
+    font-size: 1.25rem;
+  }
+
+  .plan-price {
+    margin-top: 6px;
+    font-size: 1rem;
+  }
+
+  .plan-price strong {
+    font-size: 2.5rem;
+  }
+
+  .plan-benefits {
+    gap: 3px;
+    margin: 12px 0 15px;
+  }
+
+  /* Leave space for both cards to move on short portrait screens. */
+  @container (height < 630px) {
+    .plan-scroll { padding-block: 8px; }
+    .plan { padding-block: 10px; }
+    .plan-price strong { font-size: 2rem; }
+    .plan-benefits { margin: 6px 0 9px; }
+    .plan .button { padding-block: 8px; }
+  }
+}
