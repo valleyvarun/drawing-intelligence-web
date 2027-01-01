@@ -26,7 +26,7 @@
     const to = from + height;
     const bank = Math.max(0, height - 875) * .53;
     if (from < 945) drawSky(ctx, art, time, hillside - 2 * height, height, screenWidth, margin);
-    if (to > 590 && from < 2140 + bank) {
+    if (to > 430 && from < 2140 + bank) {
       if (to > 940) {
         ctx.save();
         drawHills.clipTerrain(ctx);
@@ -125,6 +125,7 @@
     ink.fillRect(0, 0, sheet.width, sheet.height);
     ink.globalCompositeOperation = "destination-over";
     ink.drawImage(fills, 0, 0);
+    drawCity.repairLabels(ink, sheet.width / 1440);
     return typeof createImageBitmap === "function" ? createImageBitmap(sheet) : sheet;
   }
 

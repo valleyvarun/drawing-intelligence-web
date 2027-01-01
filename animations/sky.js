@@ -148,27 +148,4 @@ function drawSky(ctx, art, t, top, height, screenWidth, margin = 0) {
     }
   }
   flock(1194 + margin * .64, 746, .97, .4, 1, 8);
-
-  // Cloud-to-cloud routes connect to the city layer below.
-  ctx.save();
-  ctx.strokeStyle = DRAWING_INTELLIGENCE_PURPLE;
-  ctx.lineWidth = 2.35;
-  ctx.lineCap = "round";
-  ctx.setLineDash([10, 6]);
-  ctx.lineDashOffset = -t * 7;
-  ctx.stroke(new Path2D("M659 723 Q779 683 836 589 M558 748 Q497 866 434 941 M625 746 Q545 845 484 941 M673 750 Q820 848 905 864 M905 585 C892 652 952 751 995 823"));
-  ctx.restore();
-
-  // The actual illustrations overlap the routes. Clip off the few stray dashes
-  // just outside the cloud silhouettes while keeping their textured edges.
-  ctx.save();
-  ctx.translate(23 * sin(.24 * t), 6 * sin(.49 * t));
-  ctx.clip(new Path2D("M109 745 L119 684 L125 589 H349 L478 689 L557 730 L692 697 L730 715 L777 753 L753 771 L688 767 L636 774 L546 775 L453 771 L106 778Z"));
-  art(ctx, 109, 588, 660, 188);
-  ctx.restore();
-  ctx.save();
-  ctx.translate(29 * sin(.21 * t + .7), 6 * sin(.46 * t + .5));
-  ctx.clip(new Path2D("M727 592 L770 548 L987 544 L1095 446 H1334 V618 L966 610 L901 604 L814 605 L729 609Z"));
-  art(ctx, 728, 446, 607, 164);
-  ctx.restore();
 }

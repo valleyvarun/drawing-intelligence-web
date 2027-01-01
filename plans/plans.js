@@ -1,8 +1,10 @@
 "use strict";
 
 // Plan prices in US dollars.
-const MONTHLY_PRICE = 5;
-const YEARLY_PRICE = 25;
+const PLAN_PRICES = {
+  crayon: { monthly: 5, yearly: 25 },
+  launcher: { monthly: 15, yearly: 75 },
+};
 
 const dollars = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -10,71 +12,67 @@ const dollars = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 0,
 });
 
-document.getElementById("monthly-price").textContent = dollars.format(MONTHLY_PRICE);
-document.getElementById("yearly-price").textContent = dollars.format(YEARLY_PRICE);
-
 const planFrame = document.querySelector(".plan-scroll");
-const plans = planFrame.querySelectorAll(".plan");
-const cards = Array.from(plans, enableDragging);
-const heldPointers = new Set();
-let selectedPlan = null;
+const cards = planFrame.querySelectorAll(".plan");
+for (const card of cards) {
+  const prices = PLAN_PRICES[card.dataset.plan];
+  card.querySelector(".monthly-price").textContent = dollars.format(prices.monthly);
+  card.querySelector(".yearly-price").textContent = dollars.format(prices.yearly);
+}
+
 let onPage = false;
 let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let waitTimer, glideFrame;
+const schedules = Array.from(cards, enableMovement);
 
-// Selection is visual only. Clicking outside both cards clears it.
-document.addEventListener("click", event => {
-  const selected = event.target.closest(".plan");
-  if (selectedPlan === selected) return;
-  selectedPlan = selected;
-  scheduleMotion();
-  for (const plan of plans) {
-    const active = plan === selected;
-    plan.classList.toggle("is-selected", active);
-    plan.querySelector(".button").setAttribute("aria-pressed", String(active));
-  }
-});
+function enableMovement(card) {
+  const space = card.parentElement;
+  const heldPointers = new Set();
+  let waitTimer, glideFrame;
 
-function enableDragging(card) {
+  // Pause only the selected card.
+  document.addEventListener("click", event => {
+    const inside = card.contains(event.target);
+    if (inside === card.classList.contains("is-selected")) return;
+    card.classList.toggle("is-selected", inside);
+    scheduleMotion();
+  });
+
   const grip = document.createElement("button");
   grip.type = "button";
   grip.className = "plan-grip";
   grip.title = "Drag or use arrow keys to move. Click to reset.";
-  grip.setAttribute("aria-label", "Move " + card.querySelector("h2").textContent + " plan");
+  grip.setAttribute("aria-label", "Move " + card.querySelector("h2").getAttribute("aria-label") + " card");
   grip.setAttribute("aria-description", grip.title);
   card.prepend(grip);
 
   let x = 0, y = 0, drag = null, suppressClick = false;
 
-  function raise() {
-    for (const plan of plans) plan.classList.toggle("is-front", plan === card);
-  }
-
-  // Both manual and automatic movement use the same offset from the grid slot.
+  // Offsets are relative to the centered resting position.
   function translate(dx, dy) {
     x = dx;
     y = dy;
     card.style.translate = x + "px " + y + "px";
   }
 
-  // Save the starting layout once, before animating either card.
-  function snapshot(frame) {
+  function travelRange() {
     const box = card.getBoundingClientRect();
-    const startX = x, startY = y;
     return {
-      left: box.left - frame.left, top: box.top - frame.top,
-      width: box.width, height: box.height,
-      shift: (dx, dy) => translate(startX + dx, startY + dy),
+      width: Math.max(0, space.clientWidth - box.width),
+      height: Math.max(0, space.clientHeight - box.height),
     };
   }
 
-  function move(left, top) {
-    const frame = planFrame.getBoundingClientRect();
-    const box = card.getBoundingClientRect();
-    const maxX = frame.left + planFrame.clientWidth - box.width;
-    const maxY = frame.top + planFrame.clientHeight - box.height;
-    translate(x + Math.max(frame.left, Math.min(maxX, left)) - box.left,
-      y + Math.max(frame.top, Math.min(maxY, top)) - box.top);
+  // Start near the shared center, then glide throughout each card's space.
+  const range = travelRange();
+  const stacked = space.clientWidth === planFrame.clientWidth;
+  const inward = space === planFrame.firstElementChild ? .3 : -.3;
+  translate(((Math.random() - .5) * .3 + (stacked ? 0 : inward)) * range.width,
+    ((Math.random() - .5) * .3 + (stacked ? inward : 0)) * range.height);
+
+  function move(dx, dy) {
+    const { width, height } = travelRange();
+    translate(Math.max(-width / 2, Math.min(width / 2, dx)),
+      Math.max(-height / 2, Math.min(height / 2, dy)));
   }
 
   function reset() {
@@ -83,19 +81,15 @@ function enableDragging(card) {
     scheduleMotion();
   }
 
-  card.addEventListener("focusin", raise);
   card.addEventListener("pointerdown", event => {
-    if (!event.isPrimary || event.button !== 0) return;
+    if (!event.isPrimary || event.button !== 0 || event.target.matches(":disabled")) return;
     heldPointers.add(event.pointerId);
     scheduleMotion();
     suppressClick = false;
-    raise();
-    if (event.target.closest(".button")) return;
-    if (event.pointerType === "touch" && !event.target.closest(".plan-grip, h2, .plan-price")) return;
+    if (event.target.closest(".button, .plan-price")) return;
+    if (event.pointerType === "touch" && !event.target.closest(".plan-grip, h2")) return;
 
-    const box = card.getBoundingClientRect();
-    drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY,
-      grabX: event.clientX - box.left, grabY: event.clientY - box.top };
+    drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x, y };
     const target = event.target.closest(".plan-grip") || card;
     target.setPointerCapture(event.pointerId);
   });
@@ -107,7 +101,7 @@ function enableDragging(card) {
       suppressClick = true;
       card.classList.add("is-dragging");
     }
-    move(event.clientX - drag.grabX, event.clientY - drag.grabY);
+    move(drag.x + event.clientX - drag.startX, drag.y + event.clientY - drag.startY);
   });
 
   function finish(event) {
@@ -140,105 +134,73 @@ function enableDragging(card) {
     if (!delta) return;
     event.preventDefault();
     scheduleMotion();
-    const box = card.getBoundingClientRect();
-    move(box.left + delta[0], box.top + delta[1]);
+    move(x + delta[0], y + delta[1]);
   });
 
   const observer = new ResizeObserver(() => {
     scheduleMotion();
-    if (x || y) {
-      const box = card.getBoundingClientRect();
-      move(box.left, box.top);
-    }
+    if (x || y) move(x, y);
   });
-  observer.observe(planFrame);
+  observer.observe(space);
   observer.observe(card);
-  return snapshot;
-}
 
-// Keep the cards in their current left/right or top/bottom order. Sharing the
-// same easing preserves the gap all the way to their new positions.
-function destinations(boxes) {
-  const width = planFrame.clientWidth, height = planFrame.clientHeight;
-  const [a, b] = boxes;
-  const gap = 12;
-  const across = width >= a.width + b.width + gap;
-  const stacked = height >= a.height + b.height + gap;
-  const horizontal = across && (!stacked || Math.abs(a.left - b.left) >= a.width);
-  const axis = horizontal ? "left" : "top";
-  const size = horizontal ? "width" : "height";
-  const first = a[axis] <= b[axis] ? 0 : 1;
-  const space = (horizontal ? width : height) - a[size] - b[size] - gap;
-
-  let best, longest = -1;
-  for (let attempt = 0; attempt < 24; attempt++) {
-    const targets = boxes.map(box => ({
-      left: Math.random() * Math.max(0, width - box.width),
-      top: Math.random() * Math.max(0, height - box.height),
-    }));
-    if (space >= 0) {
-      const start = Math.random() * space;
-      const end = Math.random() * space;
-      targets[first][axis] = Math.min(start, end);
-      targets[1 - first][axis] = Math.max(start, end) + boxes[first][size] + gap;
-    } else {
-      // On very short phones, preserve the scrollable stack and drift sideways.
-      targets.forEach((target, i) => { target.top = boxes[i].top; });
+  function glide() {
+    const { width, height } = travelRange();
+    const startX = x, startY = y;
+    // Avoid tiny glides when there is room for a more visible move.
+    let dx, dy, longest = -1;
+    for (let attempt = 0; attempt < 24; attempt++) {
+      const moveX = (Math.random() - .5) * width - startX;
+      const moveY = (Math.random() - .5) * height - startY;
+      const distance = Math.hypot(moveX, moveY);
+      if (distance > longest) {
+        dx = moveX;
+        dy = moveY;
+        longest = distance;
+      }
+      if (longest >= 70) break;
     }
 
-    const moves = targets.map((target, i) => ({
-      dx: target.left - boxes[i].left, dy: target.top - boxes[i].top,
-    }));
-    // Avoid a barely visible move if a destination is near its starting point.
-    const shortest = Math.min(...moves.map(({dx, dy}) => Math.hypot(dx, dy)));
-    if (shortest > longest) {
-      best = moves;
-      longest = shortest;
+    const start = performance.now();
+    function step(now) {
+      const u = Math.max(0, Math.min(1, (now - start) / 4000));
+      const progress = u * u * (3 - 2 * u);
+      translate(startX + dx * progress, startY + dy * progress);
+      if (u < 1) glideFrame = requestAnimationFrame(step);
+      else scheduleMotion();
     }
-    if (longest >= 70) break;
+    glideFrame = requestAnimationFrame(step);
   }
-  return best;
+
+  // Resume ten seconds after the last selection or drag.
+  function scheduleMotion() {
+    clearTimeout(waitTimer);
+    cancelAnimationFrame(glideFrame);
+    if (onPage && !document.hidden && !paused && !card.classList.contains("is-selected") && !heldPointers.size) {
+      waitTimer = setTimeout(glide, 10000);
+    }
+  }
+
+  function release(event) {
+    if (heldPointers.delete(event.pointerId)) scheduleMotion();
+  }
+  document.addEventListener("pointerup", release, true);
+  document.addEventListener("pointercancel", release, true);
+  return scheduleMotion;
 }
 
-function glide() {
-  const frame = planFrame.getBoundingClientRect();
-  const boxes = cards.map(snapshot => snapshot(frame));
-  const moves = destinations(boxes);
-  const start = performance.now();
-  function step(now) {
-    const u = Math.max(0, Math.min(1, (now - start) / 4000));
-    const progress = u * u * (3 - 2 * u);
-    boxes.forEach((box, i) => box.shift(moves[i].dx * progress, moves[i].dy * progress));
-    if (u < 1) glideFrame = requestAnimationFrame(step);
-    else scheduleMotion();
-  }
-  glideFrame = requestAnimationFrame(step);
+function scheduleAllCards() {
+  schedules.forEach(schedule => schedule());
 }
-
-// Interrupting a glide leaves both cards exactly where they were. Always
-// wait a full ten seconds after the last selection or drag is released.
-function scheduleMotion() {
-  clearTimeout(waitTimer);
-  cancelAnimationFrame(glideFrame);
-  if (onPage && !document.hidden && !paused && !selectedPlan && !heldPointers.size) {
-    waitTimer = setTimeout(glide, 10000);
-  }
-}
-
-function release(event) {
-  if (heldPointers.delete(event.pointerId)) scheduleMotion();
-}
-document.addEventListener("pointerup", release, true);
-document.addEventListener("pointercancel", release, true);
-document.addEventListener("visibilitychange", scheduleMotion);
-planFrame.addEventListener("scroll", scheduleMotion, { passive: true });
+document.addEventListener("visibilitychange", scheduleAllCards);
+planFrame.addEventListener("scroll", scheduleAllCards, { passive: true });
 
 const main = planFrame.closest("main");
 main.addEventListener("motionchange", event => {
   paused = event.detail.paused;
-  scheduleMotion();
+  scheduleAllCards();
 });
 new IntersectionObserver(([entry]) => {
   onPage = entry.intersectionRatio >= .95;
-  scheduleMotion();
+  scheduleAllCards();
 }, { root: main, threshold: .95 }).observe(planFrame);

@@ -26,7 +26,7 @@ const drawCity = (() => {
       box: [790, 1026, 71], start: 1.8, beat: .79,
       rows: [1047, 1062, 1076, 1091],
       right: [850, 813, 842, 859],
-      roof: "M790 1026 H810 L821 1031 H839 V1048 H806 L804 1052 H796 L795 1048 H790Z"
+      roof: "M790 1026 H807 L818 1031.6 H839 V1048 H806 L804 1052 H796 L795 1048 H790Z"
     }, {
       box: [925, 1091, 159], start: .75, beat: .65,
       rows: [1128, 1148, 1167, 1187, 1207],
@@ -52,7 +52,7 @@ const drawCity = (() => {
       box: [783, 1208, 109], start: 3.15, beat: .69,
       rows: [1236, 1255, 1276],
       right: [858, 890, 862],
-      roof: "M783 1208 H846 V1237 H805 L803 1242 H793 L792 1237 H783Z"
+      roof: "M783 1215 Q802 1200 824 1216 H846 V1237 H805 L803 1242 H793 L792 1237 H783Z"
     }
   ];
   for (const tower of towers) {
@@ -112,14 +112,40 @@ const drawCity = (() => {
     ctx.restore();
   }
 
+  // Two dashes in the print run through the "myself" and "%temp%" fields.
+  // Repair their outlines once on the working sheet, before sampling the blocks.
+  function repairLabels(ctx, scale) {
+    ctx.save();
+    ctx.scale(scale, scale);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(858.9, 1086, 8, 16);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(846.7, 1105, 10.2, 14.7);
+    ctx.fillRect(842.2, 1120, 8.5, 13.2);
+    ctx.lineJoin = ctx.lineCap = "round";
+    ctx.strokeStyle = DRAWING_INTELLIGENCE_PURPLE;
+    ctx.lineWidth = 1.35;
+    ctx.stroke(new Path2D("M846 1117.9 H857.5"));
+    ctx.lineWidth = .98;
+    ctx.stroke(new Path2D(`M846 1107.7 H851 A4.5 4.5 0 0 1 851 1116.7 H846
+      M848.4 1111.5 h3.2 l-1.6 2 Z
+      M851 1121.6 H846 Q844.4 1121.6 844.4 1123.5 V1130
+      Q844.4 1131.6 846 1131.6 H851`));
+    // Borrow the matching percent sign from the other end of the same field.
+    ctx.drawImage(ctx.canvas, 861.8 * scale, 1124 * scale, 4.5 * scale, 6 * scale,
+      846.4, 1124, 4.5, 6);
+    ctx.restore();
+  }
+
   // The original stack foundations follow each crayon hill. Omit only the
   // movable portions and cable runs from the static art, leaving clear air.
   const landscape = new Path2D(`M40 930 H1399 V1732 H40Z
-    M76 1139 H130 V1116 H216 V1168 H190 V1303 H76Z
+    M76 1139 H130 V935 H500 V980 H470 V1110 L461 1153 L435 1166 V1094 H262 V1168 H190 V1303 H76Z
     M262 1094 H404 V1196 H262Z
-    M480 1246 H577 V1296 H480Z
+    M451 1168 L464 1161 L505 1246 H577 V1296 H480 V1241Z
     M637 937 H765 V1106 H637Z
-    M783 1208 H892 V1278 H783Z
+    M783 1208 H815 L826 1171 L833 1174 L826 1208 H892 V1278 H783Z
+    M834 1135 H847 L837 1164 L829 1163Z
     M790 937 H981 V1025 H1029 V1091 H1084 V1209 H925 V1091 H861 V1093 H790Z
     M1109 937 H1333 V1243 H1109Z`);
   function terrain(ctx, art, left, width) {
@@ -135,7 +161,7 @@ const drawCity = (() => {
   const cloudSeam = new Path2D("M1109 902 C1145 915 1172 920 1220 902 M1110 927 Q1142 926 1180 925");
   const cloudTip = new Path2D("M1297 924 Q1319 925 1301 909");
   // The printed tower divides this cloud into three pieces. Rejoin their
-  // interiors under the original contours so moving cables stay behind it.
+  // interiors under the original contours as the tower and cloud move apart.
   const cloudPaper = new Path2D(`M898 890 C874 864 898 813 966 839
     C975 799 1068 805 1043 864 Q1068 862 1072 886 L1109 902
     C1145 915 1172 920 1220 902 Q1273 875 1301 909 Q1319 925 1297 924
@@ -157,32 +183,71 @@ const drawCity = (() => {
     ctx.restore();
   }
 
-  // The dashed lines remain attached to both the drifting cloud and each
-  // moving roof. Most of the drawn left-hand lines are already in the art.
-  function links(ctx, floors, x, y, skyTime) {
+  // These masks end at the cloud outlines, before the first printed dash.
+  const westCloud = new Path2D(`M109 745 L119 684 L125 589 H349 L478 689 L557 730
+    L666 701 L682 703 L697 709 L716 713 L730 715 L777 753 L753 771 L688 767
+    L636 772 L610 773 L546 773 L453 771 L106 778Z`);
+  const highCloud = new Path2D(`M727 592 L770 548 L987 544 L1095 446 H1334 V618
+    L966 610 L928 604 L906 602.5 L814 605 L729 609Z`);
+
+  // Use the same offsets for the clouds and their attachment points. Each
+  // wire has one continuous dash phase, even across the two poster panels.
+  function network(ctx, art, floors, phase, t) {
     const [left, , middle, rear, monster, right, small, front] = floors.map(floor => floor.offset);
+    const wx = 23 * sin(.24 * t), wy = 6 * sin(.49 * t);
+    const hx = 29 * sin(.21 * t + .7), hy = 6 * sin(.46 * t + .5);
+    const lx = 9 * sin(.68 * t), ly = 3 * sin(1.15 * t);
+
     ctx.save();
     ctx.setLineDash([10, 6]);
-    ctx.lineDashOffset = -skyTime * 7;
-    ctx.lineWidth = 2.1;
+    ctx.lineDashOffset = -7 * t;
+    ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.moveTo(217, 1121);
-    ctx.bezierCurveTo(183, 1140, 149, 1156 + left, 129, 1162 + left);
-    ctx.moveTo(643, 769 + 6 * sin(.49 * skyTime));
-    ctx.bezierCurveTo(632, 779, 640 - middle * .3, 790 + middle * .8, 647, 799 + middle);
-    ctx.moveTo(924, 603 + 6 * sin(.46 * skyTime + .5));
-    ctx.bezierCurveTo(954, 675, 1074, 793 + right * .48, 1161, 875 + right);
-    ctx.moveTo(953 + x, 924 + y);
-    ctx.bezierCurveTo(925, 958, 853, 1007 + rear, 815, 1031 + rear);
-    ctx.moveTo(964 + x, 924 + y);
-    ctx.bezierCurveTo(921, 971, 879, 1048, 851, 1098);
-    ctx.moveTo(976 + x, 924 + y);
-    ctx.bezierCurveTo(927, 977, 917, 1012 + monster, 945, 1094 + monster);
-    ctx.moveTo(492, 1247);
-    ctx.lineTo(496, 1250 + small);
-    ctx.moveTo(821, 1205);
-    ctx.lineTo(821, 1216 + front);
+    ctx.moveTo(825 + hx, 600 + hy);
+    ctx.quadraticCurveTo(783 + (wx + hx) / 2, 672, 699 + wx, 711 + wy);
+    ctx.moveTo(906 + hx, 599 + hy);
+    ctx.bezierCurveTo(896 + hx, 652, 929 + lx, 709, 990 + lx, 818 + ly);
+    ctx.moveTo(698 + wx, 765 + wy);
+    ctx.bezierCurveTo(756 + wx, 805, 854 + lx, 861, 892 + lx, 865 + ly);
     ctx.stroke();
+
+    // Keep the printed crossings. Draw the blocks before the descending
+    // wires so the dashes flow over them without a break.
+    ctx.save();
+    ctx.setLineDash([]);
+    cloud(ctx, art, lx, ly);
+    towers.forEach((tower, i) => build(ctx, art, tower, floors[i]));
+    drawParrot(ctx, art, phase, t, builtAt, resetAt);
+    ctx.restore();
+
+    ctx.beginPath();
+    ctx.moveTo(547 + wx, 769 + wy);
+    ctx.bezierCurveTo(436 + wx, 966 + left * .25, 301, 1099 + left * .7, 129, 1162 + left);
+    ctx.moveTo(605 + wx, 769 + wy);
+    ctx.bezierCurveTo(406 + wx, 1010, 420, 1116 + small, 494, 1249 + small);
+    ctx.moveTo(642 + wx, 768 + wy);
+    ctx.bezierCurveTo(633 + wx, 781 + wy + middle * .25, 639 - middle * .3, 790 + middle * .8, 647, 800 + middle);
+    ctx.moveTo(926 + hx, 601 + hy);
+    ctx.bezierCurveTo(956 + hx, 683, 1082, 801 + right * .65, 1161, 875 + right);
+
+    ctx.moveTo(953 + lx, 927 + ly);
+    ctx.bezierCurveTo(925 + lx, 958, 853, 1007 + rear, 815, 1031 + rear);
+    ctx.moveTo(964 + lx, 926 + ly);
+    ctx.bezierCurveTo(917 + lx, 973, 816, 1165 + front * .75, 820, 1216 + front);
+    ctx.moveTo(976 + lx, 925 + ly);
+    ctx.bezierCurveTo(908 + lx, 992, 926, 1060 + monster, 945, 1094 + monster);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(wx, wy);
+    ctx.clip(westCloud);
+    art(ctx, 109, 588, 660, 188);
+    ctx.restore();
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.clip(highCloud);
+    art(ctx, 728, 446, 607, 164);
     ctx.restore();
   }
 
@@ -356,21 +421,17 @@ const drawCity = (() => {
     const phase = t % 25;
     const time = min(phase, (25 - phase) * 2.15);
     const floors = towers.map(tower => lift(tower, time));
-    const dx = 9 * sin(.68 * skyTime);
-    const dy = 3 * sin(1.15 * skyTime);
     ctx.save();
     ctx.fillStyle = "#fff";
     ctx.strokeStyle = DRAWING_INTELLIGENCE_PURPLE;
     ctx.lineCap = "round";
-    links(ctx, floors, dx, dy, skyTime);
-    cloud(ctx, art, dx, dy);
-    towers.forEach((tower, i) => build(ctx, art, tower, floors[i]));
+    network(ctx, art, floors, phase, skyTime);
     dancer(ctx, art, t, floors[4].offset);
     frog(ctx, art, time, t);
     bird(ctx, art, time, t, phase > 20);
-    drawParrot(ctx, art, phase, skyTime, builtAt, resetAt);
     ctx.restore();
   }
+  drawCity.repairLabels = repairLabels;
   drawCity.terrain = terrain;
   return drawCity;
 })();

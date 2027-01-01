@@ -25,6 +25,11 @@ const drawHills = (() => {
   );
   const spirit = new Path2D("M1143 1566 L1151 1562 V1519 H1198 V1585 H1160 L1142 1576Z");
   const teeth = new Path2D("M1270 1637 L1256 1614 L1279 1634 L1269 1606 L1290 1630 L1283 1609 L1302 1624 L1300 1612 L1315 1620");
+  // The chin rests on this curve when open, but the leg stays planted.
+  const dragonForeleg = new Path2D("M1268 1656 Q1266 1652 1271 1652 C1278 1646 1321 1649 1322 1631");
+  // Join the printed toes with three shallow curves under the front foot.
+  const dragonSole = new Path2D(`M1271 1673 Q1274 1677 1281 1676
+    M1285 1677 Q1291 1678 1296 1675 M1298 1676 Q1306 1677 1309 1673`);
   // Omit the original poses while sampling the hillside. Unpainted areas
   // around each character remain transparent as it moves.
   const terrain = new Path2D(
@@ -34,6 +39,8 @@ const drawHills = (() => {
   );
   terrain.rect(544, 1043, 56, 88);
   terrain.rect(1280, 1554, 23, 21);
+  // Omit the two short toe marks beside the tree roots.
+  terrain.rect(1318, 1666, 18, 13);
   for (const part of [hair, tail, crabArea, spirit]) terrain.addPath(part);
 
   function atPlay(ctx, art, t) {
@@ -203,6 +210,7 @@ const drawHills = (() => {
     ctx.save();
     ctx.lineJoin = "round";
     ctx.lineWidth = 3;
+    ctx.stroke(dragonSole);
     ctx.fill(new Path2D("M1316 1611 L1331 1624 1326 1648 1271 1657 1271 1644 1316 1619Z"));
     ctx.stroke(new Path2D("M1270 1639 Q1260 1638 1252 1636"));
     ctx.save();
@@ -217,15 +225,12 @@ const drawHills = (() => {
     ctx.moveTo(1315, 1614);
     ctx.lineTo(1316, 1619);
     ctx.quadraticCurveTo(1293, 1634, 1270, 1638);
-    ctx.quadraticCurveTo(1264, 1642, 1271, 1652);
+    ctx.quadraticCurveTo(1264, 1642, 1271, 1651.5);
     ctx.restore();
     ctx.bezierCurveTo(1278, 1646 - 7 * snap, 1321, 1649, 1322, 1631);
     ctx.fill();
     ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(1268, 1656);
-    ctx.quadraticCurveTo(1266, 1652 - 7 * snap, 1272 - 5 * snap, 1651 - 8 * snap);
-    ctx.stroke();
+    ctx.stroke(dragonForeleg);
     ctx.restore();
     ctx.beginPath();
     ctx.arc(1291, 1564, 16, 0, 2 * PI);
@@ -275,6 +280,32 @@ function extendHills(ctx, art, distance) {
   ctx.restore();
 }
 
+// The tree hides the middle of the dragon. The far foot and belly meet
+// the original pen strokes at the right edge of the print (x = 1396).
+const dragonFarFoot = new Path2D(`M1407 1656 Q1404 1660 1396 1664
+  M1396 1673 Q1401 1676 1410 1675`);
+// Keep the rump full even when the tail continues past the canvas edge.
+const dragonBack = new Path2D(`M1396 1577.5 C1427 1555 1465 1554 1490 1586
+  Q1526 1631 1570 1550 Q1562 1628 1484 1651
+  Q1443 1668 1396 1655.7`);
+// Fold the knee forward over a long, flat foot.
+const dragonLeg = new Path2D(`M1454 1622 Q1426 1619 1421 1647
+  Q1420 1651 1435 1656 L1411 1662 Q1401 1664 1403 1678
+  Q1404 1683 1414 1682 L1474 1679 Q1483 1678 1476 1669
+  L1461 1654 Q1478 1652 1480 1634`);
+const dragonToes = new Path2D("M1414 1682 q-2 -7 2 -12 M1426 1681 q-1 -6 3 -11");
+const dragonWing = new Path2D(`M1410 1603 Q1418 1553 1480 1534
+  Q1464 1554 1476 1572 Q1451 1567 1452 1592 Q1433 1584 1427 1607`);
+
+function drawDragonBack(ctx) {
+  ctx.stroke(dragonFarFoot);
+  for (const outline of [dragonBack, dragonLeg, dragonWing]) {
+    ctx.fill(outline);
+    ctx.stroke(outline);
+  }
+  ctx.stroke(dragonToes);
+}
+
 // On very wide windows only the surrounding countryside grows. Continue
 // the pen lines which met the printed edges, including the rest of the tree.
 function extendLandscape(ctx, margin) {
@@ -296,14 +327,10 @@ function extendLandscape(ctx, margin) {
   ctx.quadraticCurveTo(1395 + margin * .6, 1743 + margin * .19, right, 1744 + margin * .14);
   ctx.stroke();
   ctx.lineWidth = 3;
-  for (const d of [
-    "M1396 1578 Q1422 1562 1457 1549 Q1435 1627 1396 1656",
-    "M1396 1393 Q1424 1374 1434 1408 C1478 1392 1480 1438 1472 1443 C1502 1460 1483 1492 1469 1491 Q1469 1518 1441 1512 Q1425 1539 1396 1533"
-  ]) {
-    const outline = new Path2D(d);
-    ctx.fill(outline);
-    ctx.stroke(outline);
-  }
+  drawDragonBack(ctx);
+  const crown = new Path2D("M1396 1393 Q1424 1374 1434 1408 C1478 1392 1480 1438 1472 1443 C1502 1460 1483 1492 1469 1491 Q1469 1518 1441 1512 Q1425 1539 1396 1533");
+  ctx.fill(crown);
+  ctx.stroke(crown);
   ctx.stroke(new Path2D(`M1396 1485 l6 -4 9 12 -6 9 -9 1 M1396 1517 l4 2 -4 12
     M1430 1431 l-8 5 -1 12 13 4 6 -10 -10 -11 v-5
     M1441 1472 l-9 7 3 11 11 1 4 -12 -9 -7 v-5`));

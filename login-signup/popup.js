@@ -41,6 +41,7 @@ function setupAccountPopup(client, configurationError = "") {
   let pending = false;
   let accountId = null;
   let adminCheck = 0;
+  let adminSession = null;
 
   function selectMode(selected) {
     const signup = selected === modes[1];
@@ -56,9 +57,21 @@ function setupAccountPopup(client, configurationError = "") {
     action.textContent = selected.textContent;
   }
 
-  function updateAdminLabel(userId) {
+  function setAdmin(isAdmin) {
+    adminLabel.hidden = !isAdmin;
+    if (!isAdmin) {
+      adminSession?.abort();
+      adminSession = null;
+    } else if (!adminSession) {
+      // Optional admin tools share this lifetime across token refreshes.
+      adminSession = new AbortController();
+      document.dispatchEvent(new CustomEvent("siteadminready", { detail: adminSession.signal }));
+    }
+  }
+
+  function updateAdminStatus(userId) {
     const check = ++adminCheck;
-    if (userId !== accountId) adminLabel.hidden = true;
+    if (userId !== accountId) setAdmin(false);
     accountId = userId;
     if (!userId) return;
 
@@ -78,7 +91,7 @@ function setupAccountPopup(client, configurationError = "") {
           ? "Admin lookup unavailable. Apply supabase/migrations/202612290002_admin_label.sql."
           : "Could not check admin status.", error?.code || "connection error");
       }
-      if (check === adminCheck) adminLabel.hidden = !isAdmin;
+      if (check === adminCheck) setAdmin(isAdmin);
     }, 0);
   }
 
@@ -87,7 +100,7 @@ function setupAccountPopup(client, configurationError = "") {
     signedIn = Boolean(user);
     account.hidden = !signedIn;
     address.textContent = user?.email || "";
-    updateAdminLabel(user?.id);
+    updateAdminStatus(user?.id);
     updatePhoto?.(user);
     headerButton.textContent = signedIn ? "Sign Out" : "Login / Signup";
     headerButton.setAttribute("aria-haspopup", signedIn ? "false" : "dialog");
