@@ -1,0 +1,144 @@
+#contact {
+  container-type: size;
+}
+
+.contact-scroll {
+  /* Harold's left edge stays beyond 87.5% of the canvas in both the
+     original and extended river artwork. Clip motion inside that boundary. */
+  position: absolute;
+  inset: 12px calc(12.5% + 12px) 12px 12px;
+  display: flex;
+  overflow-x: clip;
+  overflow-y: auto;
+}
+
+.contact-form {
+  position: relative;
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  width: min(100%, 420px);
+  margin: auto;
+  padding: 20px;
+  border: var(--frame-border);
+  background: #fff;
+}
+
+.contact-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 28px;
+}
+
+.contact-form .plan-grip {
+  grid-row: 1 / 2;
+  align-self: center;
+  top: auto;
+}
+
+.contact-form h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  letter-spacing: -.04em;
+  text-transform: uppercase;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.is-editing .contact-form h2 {
+  cursor: default;
+  touch-action: auto;
+}
+
+.contact-heading a {
+  color: var(--accent);
+  font-size: .9375rem;
+  /* Center the underlined text against the uppercase heading. */
+  padding-bottom: .2em;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+
+.contact-heading a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.contact-form textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 4em;
+  max-height: 50cqh;
+  padding: 12px;
+  border: var(--frame-border);
+  resize: vertical;
+  color: var(--ink);
+  background: white;
+  font: inherit;
+  line-height: 1.4;
+}
+
+.contact-form textarea:read-only {
+  cursor: pointer;
+}
+
+.contact-form textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.contact-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.contact-actions p {
+  margin: 0;
+  font-size: .9375rem;
+  color: var(--muted);
+}
+
+.contact-actions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 1rem;
+}
+
+.contact-actions button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+.contact-actions svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+@container (height < 400px) or (width < 520px) {
+  .contact-form { padding: 16px; gap: 12px; }
+  .contact-form h2 { font-size: 1.125rem; }
+  .contact-heading { gap: 8px; }
+  .contact-heading a { font-size: .875rem; }
+}
+
+/* Leave the whole top row for the title and address on small phones. */
+@container (width < 410px) {
+  .contact-form { padding-inline: 12px; }
+  .contact-heading { padding-right: 0; }
+  .contact-actions { padding-left: 32px; }
+  .contact-form .plan-grip { grid-row: 3 / 4; inset: auto auto auto 4px; }
+}
+
+@container (height < 320px) {
+  .contact-scroll { inset-block: 6px; }
+  .contact-form { padding-block: 10px; gap: 8px; }
+  .contact-form textarea { height: 35cqh; }
+}

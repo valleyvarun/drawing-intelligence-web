@@ -10,7 +10,7 @@ document.addEventListener("siteadminready", event => {
   if (!actions || !panels?.length) return;
 
   const tools = document.createElement("div");
-  tools.className = "drawing-tools";
+  tools.className = "header-tools drawing-tools";
   tools.setAttribute("role", "group");
   tools.setAttribute("aria-label", "Drawing tools");
   tools.innerHTML = `
@@ -122,6 +122,8 @@ document.addEventListener("siteadminready", event => {
   }
 
   draw.addEventListener("click", () => toggle(!enabled));
+  // Release the drawing overlay so the newly visible controls are clickable.
+  document.addEventListener("sitemodechange", () => toggle(false), { signal });
   clear.addEventListener("click", () => {
     finish();
     currentLayer()?.replaceChildren();

@@ -9,16 +9,21 @@
 
   <!-- Branding and shared styles -->
   <script src="assets/brand.js"></script>
-  <link rel="stylesheet" href="style.css?v=admin-2">
-  <link rel="stylesheet" href="login-signup/popup.css">
+  <link rel="stylesheet" href="style.css?v=pricing-2">
+  <link rel="stylesheet" href="login-signup/popup.css?v=reset-1">
 
-  <!-- Plan layout and movement -->
-  <link rel="stylesheet" href="plans/plans.css?v=launcher-gray">
-  <script src="plans/plans.js" defer></script>
+  <!-- Plan layout and shared card movement -->
+  <link rel="stylesheet" href="plans/plans.css?v=cards-1">
+  <script src="plans/plans.js?v=cards-1" defer></script>
+  <script src="plans/prices.js" defer></script>
+
+  <!-- Contact form -->
+  <link rel="stylesheet" href="contact/contact.css?v=cards-2">
+  <script src="contact/contact.js?v=cards-1" defer></script>
 
   <!-- Optional admin drawing tools -->
-  <link rel="stylesheet" href="drawing/drawing.css">
-  <script src="drawing/drawing.js?v=admin-3" defer></script>
+  <link rel="stylesheet" href="drawing/drawing.css?v=pricing-2">
+  <script src="drawing/drawing.js?v=pricing-1" defer></script>
 
   <!-- Preload poster artwork -->
   <link rel="preload" href="assets/poster.webp" as="image">
@@ -36,8 +41,8 @@
   <!-- Authentication and profiles -->
   <script src="vendor/supabase/supabase.js" defer></script>
   <script src="login-signup/profile-photo.js" defer></script>
-  <script src="login-signup/popup.js?v=admin-3" defer></script>
-  <script src="main.js" defer></script>
+  <script src="login-signup/popup.js?v=reset-1" defer></script>
+  <script src="main.js?v=pricing-1" defer></script>
 </head>
 <body>
   <!-- Site header -->
@@ -49,6 +54,22 @@
       <div class="header-identity">
         <span class="header-admin" hidden>admin</span>
         <span class="header-email" dir="auto"></span>
+      </div>
+      <div class="header-tools site-mode" role="group" aria-label="Site mode" hidden>
+        <button type="button" aria-pressed="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <span>View</span>
+        </button>
+        <button type="button" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/>
+            <path d="m17 4 3 3m-11 8 1-4 8-8a2.12 2.12 0 0 1 3 3l-8 8-4 1Z"/>
+          </svg>
+          <span>Edit</span>
+        </button>
       </div>
     </div>
 
@@ -95,11 +116,11 @@
             <div class="plan-options" role="radiogroup" aria-label="Crayon billing period">
               <label class="plan-price">
                 <input type="radio" name="crayon-billing" value="monthly" checked>
-                <strong class="monthly-price"></strong> <span>per month</span>
+                <strong class="monthly-price" data-initial="$5">—</strong> <span>per month</span>
               </label>
               <label class="plan-price">
                 <input type="radio" name="crayon-billing" value="yearly">
-                <strong class="yearly-price"></strong> <span>per year</span>
+                <strong class="yearly-price" data-initial="$25">—</strong> <span>per year</span>
               </label>
             </div>
 
@@ -127,11 +148,11 @@
             <div class="plan-options" role="radiogroup" aria-label="Launcher billing period">
               <label class="plan-price">
                 <input type="radio" name="launcher-billing" value="monthly" disabled>
-                <strong class="monthly-price"></strong> <span>per month</span>
+                <strong class="monthly-price" data-initial="$15">—</strong> <span>per month</span>
               </label>
               <label class="plan-price">
                 <input type="radio" name="launcher-billing" value="yearly" disabled>
-                <strong class="yearly-price"></strong> <span>per year</span>
+                <strong class="yearly-price" data-initial="$75">—</strong> <span>per year</span>
               </label>
             </div>
 
@@ -151,11 +172,51 @@
       </div>
     </section>
 
-    <!-- River and sailing boat -->
-    <section class="river" aria-label="Hills and sailing boat">
+    <!-- Contact us -->
+    <section id="contact" class="river" aria-labelledby="contact-title">
       <canvas class="poster" aria-hidden="true"></canvas>
+      <div class="contact-scroll">
+        <form class="contact-form" aria-labelledby="contact-title">
+          <div class="contact-heading">
+            <h2 id="contact-title">Contact us</h2>
+            <a href="mailto:drawing-intelligence@pm.me">drawing-intelligence@pm.me</a>
+          </div>
+          <textarea aria-label="Your message" placeholder="Sign in to write a message"
+                    maxlength="4000" rows="4" required readonly></textarea>
+          <div class="contact-actions">
+            <p role="status"></p>
+            <button class="button" type="submit" disabled>
+              Send
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+                <path d="M22 2 9 15m13-13-8 20-5-7-7-5Z"/>
+              </svg>
+            </button>
+          </div>
+        </form>
+      </div>
     </section>
   </main>
+
+  <!-- One inline editor per card during an admin session. -->
+  <template id="price-editor">
+    <form class="price-editor">
+      <div class="price-fields">
+        <label>
+          <span>$<input name="monthly" inputmode="decimal" autocomplete="off" required disabled></span>
+          per month
+        </label>
+        <label>
+          <span>$<input name="yearly" inputmode="decimal" autocomplete="off" required disabled></span>
+          per year
+        </label>
+      </div>
+      <p role="status">Loading prices…</p>
+      <div class="price-actions">
+        <button type="reset" disabled>Reset</button>
+        <button type="submit" disabled>Save prices</button>
+      </div>
+    </form>
+  </template>
 
   <!-- Profile photo dialog -->
   <dialog class="photo-dialog" id="profile-photo" aria-labelledby="photo-title">

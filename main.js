@@ -2,6 +2,27 @@
 const SUPABASE_URL = "https://hafdgigalcqkeppzakck.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_arMRESCHACkrDgpPYZiNFQ_Jb4kA_9W";
 
+document.addEventListener("siteadminready", ({ detail: signal }) => {
+  const modes = document.querySelector(".site-mode");
+  const [view, edit] = modes.children;
+  modes.hidden = false;
+
+  function setEditing(editing) {
+    if (document.body.classList.contains("is-editing") === editing) return;
+    document.body.classList.toggle("is-editing", editing);
+    view.setAttribute("aria-pressed", String(!editing));
+    edit.setAttribute("aria-pressed", String(editing));
+    document.dispatchEvent(new CustomEvent("sitemodechange", { detail: { editing } }));
+  }
+
+  view.addEventListener("click", () => setEditing(false), { signal });
+  edit.addEventListener("click", () => setEditing(true), { signal });
+  signal.addEventListener("abort", () => {
+    setEditing(false);
+    modes.hidden = true;
+  }, { once: true });
+});
+
 function initializeAuth() {
   if (!window.supabase?.createClient) {
     setupAccountPopup(null, "The Supabase browser bundle could not load. Check vendor/supabase/supabase.js.");
@@ -20,6 +41,7 @@ function initializeAuth() {
     setupAccountPopup(null, "Could not start Supabase. Check the project URL and publishable key in main.js.");
     return;
   }
+  setupPlanPrices(client);
   setupAccountPopup(client);
 }
 

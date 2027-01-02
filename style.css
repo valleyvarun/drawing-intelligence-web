@@ -151,6 +151,63 @@ body {
   justify-self: end;
 }
 
+.header-tools:not([hidden]) {
+  flex: none;
+  display: flex;
+  border: var(--frame-border);
+  background: white;
+}
+
+.header-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  min-height: 32px;
+  border: 0;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.header-tools button + button {
+  border-left: var(--frame-border);
+}
+
+.header-tools svg {
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.header-tools button:disabled {
+  cursor: default;
+  color: var(--muted);
+}
+
+.header-tools button:enabled:hover {
+  color: var(--accent);
+}
+
+.header-tools button[aria-pressed="true"],
+.header-tools button[aria-pressed="true"]:hover {
+  color: white;
+  background: var(--accent);
+}
+
+.header-tools button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  z-index: 1;
+}
+
 main {
   display: flex;
   flex-direction: column;
@@ -283,6 +340,11 @@ main > section {
   .hero-copy { padding-bottom: 0; }
   .hero p { margin: 1cqh 0; }
   .hero h2 { width: min(26%, 46cqh); }
+}
+
+@media (max-width: 980px) {
+  .header-tools button { padding-inline: 8px; }
+  .header-tools svg { display: none; }
 }
 
 @media (max-width: 900px) {

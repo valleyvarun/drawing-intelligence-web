@@ -1,59 +1,3 @@
-.drawing-tools {
-  display: flex;
-  border: var(--frame-border);
-  background: white;
-}
-
-.drawing-tools button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 0 12px;
-  min-height: 32px;
-  border: 0;
-  background: white;
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.drawing-tools button + button {
-  border-left: var(--frame-border);
-}
-
-.drawing-tools svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.drawing-tools button:disabled {
-  cursor: default;
-  color: var(--muted);
-}
-
-.drawing-tools button:enabled:hover {
-  color: var(--accent);
-}
-
-.drawing-tools button[aria-pressed="true"],
-.drawing-tools button[aria-pressed="true"]:hover {
-  color: white;
-  background: var(--accent);
-}
-
-.drawing-tools button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  z-index: 1;
-}
-
 .drawing-overlay {
   position: absolute;
   inset: 0;
@@ -80,38 +24,39 @@
   pointer-events: none;
 }
 
-@media (max-width: 980px) {
-  .drawing-tools button { padding-inline: 8px; }
-  .drawing-tools svg { display: none; }
-}
-
 /* Keep the title centered while reserving space for the extra controls. */
-@media (min-width: 701px) {
+@media (min-width: 901px) {
   .site-header:has(.drawing-tools) {
     grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
     column-gap: 12px;
   }
 }
 
-/* On phones the account and tools can each use their own header row. */
-@media (max-width: 700px) {
+/* Keep the mode switch beside the email as the header wraps. */
+@media (max-width: 900px) {
   .site-header:has(.drawing-tools) {
     grid-template-columns: minmax(0, 1fr) auto auto;
-    column-gap: 6px;
+    gap: 8px 6px;
   }
 
   .header-actions:has(.drawing-tools) { display: contents; }
-  .drawing-tools { grid-area: 1 / 1; justify-self: start; }
+  .drawing-tools { grid-area: 2 / 2 / 3 / -1; justify-self: end; }
   .drawing-tools ~ .motion-toggle { grid-area: 1 / 2; }
   .drawing-tools ~ .header-login { grid-area: 1 / 3; }
 
-  .header-account:not([hidden]) ~ .header-actions .drawing-tools {
-    grid-area: 2 / 2 / 3 / -1;
-    justify-self: end;
-  }
-
-  .site-header:has(.drawing-tools) .header-account:not([hidden]) ~ h1 {
-    grid-column: 1;
+  .site-header:has(.drawing-tools) h1 {
+    grid-area: 2 / 1;
     text-align: left;
   }
+}
+
+@media (max-width: 480px) {
+  .header-account:has(.site-mode:not([hidden])) {
+    grid-column: 1 / -1;
+    margin-right: 0;
+  }
+  .drawing-tools { grid-area: 2 / 1; justify-self: start; }
+  .drawing-tools ~ .motion-toggle { grid-row: 2; }
+  .drawing-tools ~ .header-login { grid-row: 2; }
+  .site-header:has(.drawing-tools) h1 { grid-area: 3 / 1 / 4 / -1; text-align: center; }
 }

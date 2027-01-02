@@ -1,47 +1,42 @@
 "use strict";
 
-// Plan prices in US dollars.
-const PLAN_PRICES = {
-  crayon: { monthly: 5, yearly: 25 },
-  launcher: { monthly: 15, yearly: 75 },
-};
+const main = document.querySelector("main");
+const cards = main.querySelectorAll(".plan, .contact-form");
+const visibleFrames = new Set();
 
-const dollars = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 0,
-});
-
-const planFrame = document.querySelector(".plan-scroll");
-const cards = planFrame.querySelectorAll(".plan");
-for (const card of cards) {
-  const prices = PLAN_PRICES[card.dataset.plan];
-  card.querySelector(".monthly-price").textContent = dollars.format(prices.monthly);
-  card.querySelector(".yearly-price").textContent = dollars.format(prices.yearly);
-}
-
-let onPage = false;
+let editing = false;
 let paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const schedules = Array.from(cards, enableMovement);
 
 function enableMovement(card) {
+  const contact = card.matches(".contact-form");
+  const frame = card.closest(".plan-scroll, .contact-scroll");
   const space = card.parentElement;
   const heldPointers = new Set();
   let waitTimer, glideFrame;
 
   // Pause only the selected card.
   document.addEventListener("click", event => {
-    const inside = card.contains(event.target);
+    if (contact && event.target.closest("dialog")) return;
+    const inside = !editing && card.contains(event.target);
     if (inside === card.classList.contains("is-selected")) return;
     card.classList.toggle("is-selected", inside);
     scheduleMotion();
   });
 
+  if (contact) {
+    // Keyboard focus can arrive without a click, even halfway through a glide.
+    card.addEventListener("focusin", scheduleMotion);
+    card.addEventListener("focusout", () => queueMicrotask(scheduleMotion));
+    document.addEventListener("close", scheduleMotion, true);
+  }
+
+  const heading = card.querySelector("h2");
   const grip = document.createElement("button");
   grip.type = "button";
   grip.className = "plan-grip";
   grip.title = "Drag or use arrow keys to move. Click to reset.";
-  grip.setAttribute("aria-label", "Move " + card.querySelector("h2").getAttribute("aria-label") + " card");
+  grip.setAttribute("aria-label", "Move " + (heading.getAttribute("aria-label") || heading.textContent) + " card");
   grip.setAttribute("aria-description", grip.title);
   card.prepend(grip);
 
@@ -62,12 +57,17 @@ function enableMovement(card) {
     };
   }
 
-  // Start near the shared center, then glide throughout each card's space.
   const range = travelRange();
-  const stacked = space.clientWidth === planFrame.clientWidth;
-  const inward = space === planFrame.firstElementChild ? .3 : -.3;
-  translate(((Math.random() - .5) * .3 + (stacked ? 0 : inward)) * range.width,
-    ((Math.random() - .5) * .3 + (stacked ? inward : 0)) * range.height);
+  if (contact) {
+    // Start on the left bank, or below the boat on portrait screens.
+    const portrait = space.clientHeight > space.clientWidth;
+    translate(portrait ? 0 : -.38 * range.width, (portrait ? .5 : .2) * range.height);
+  } else {
+    const stacked = space.clientWidth === frame.clientWidth;
+    const inward = space === frame.firstElementChild ? .3 : -.3;
+    translate(((Math.random() - .5) * .3 + (stacked ? 0 : inward)) * range.width,
+      ((Math.random() - .5) * .3 + (stacked ? inward : 0)) * range.height);
+  }
 
   function move(dx, dy) {
     const { width, height } = travelRange();
@@ -82,12 +82,12 @@ function enableMovement(card) {
   }
 
   card.addEventListener("pointerdown", event => {
-    if (!event.isPrimary || event.button !== 0 || event.target.matches(":disabled")) return;
+    if (editing || !event.isPrimary || event.button !== 0 || event.target.matches(":disabled")) return;
     heldPointers.add(event.pointerId);
     scheduleMotion();
     suppressClick = false;
-    if (event.target.closest(".button, .plan-price")) return;
-    if (event.pointerType === "touch" && !event.target.closest(".plan-grip, h2")) return;
+    if (event.target.closest(".button, .plan-price, textarea, a")) return;
+    if ((contact || event.pointerType === "touch") && !event.target.closest(".plan-grip, h2")) return;
 
     drag = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x, y };
     const target = event.target.closest(".plan-grip") || card;
@@ -114,7 +114,7 @@ function enableMovement(card) {
     card.addEventListener(type, finish);
   }
 
-  // A drag can still generate a browser click. Keep it out of plan selection.
+  // A drag can still generate a browser click. Keep it out of card selection.
   card.addEventListener("click", event => {
     if (suppressClick && event.detail) {
       event.preventDefault();
@@ -176,7 +176,8 @@ function enableMovement(card) {
   function scheduleMotion() {
     clearTimeout(waitTimer);
     cancelAnimationFrame(glideFrame);
-    if (onPage && !document.hidden && !paused && !card.classList.contains("is-selected") && !heldPointers.size) {
+    if (contact && (card.matches(":focus-within") || document.querySelector("dialog[open]"))) return;
+    if (visibleFrames.has(frame) && !document.hidden && !paused && !editing && !card.classList.contains("is-selected") && !heldPointers.size) {
       waitTimer = setTimeout(glide, 10000);
     }
   }
@@ -193,14 +194,22 @@ function scheduleAllCards() {
   schedules.forEach(schedule => schedule());
 }
 document.addEventListener("visibilitychange", scheduleAllCards);
-planFrame.addEventListener("scroll", scheduleAllCards, { passive: true });
-
-const main = planFrame.closest("main");
+document.addEventListener("sitemodechange", event => {
+  editing = event.detail.editing;
+  scheduleAllCards();
+});
 main.addEventListener("motionchange", event => {
   paused = event.detail.paused;
   scheduleAllCards();
 });
-new IntersectionObserver(([entry]) => {
-  onPage = entry.intersectionRatio >= .95;
+const frameObserver = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (entry.intersectionRatio >= .95) visibleFrames.add(entry.target);
+    else visibleFrames.delete(entry.target);
+  }
   scheduleAllCards();
-}, { root: main, threshold: .95 }).observe(planFrame);
+}, { root: main, threshold: .95 });
+for (const frame of main.querySelectorAll(".plan-scroll, .contact-scroll")) {
+  frame.addEventListener("scroll", scheduleAllCards, { passive: true });
+  frameObserver.observe(frame);
+}

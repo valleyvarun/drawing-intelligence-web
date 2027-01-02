@@ -82,6 +82,21 @@
   font-size: 1rem;
 }
 
+.account-link {
+  justify-self: center;
+  margin-top: -6px;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: .9375rem;
+}
+
+.account-link:hover {
+  text-decoration: underline;
+}
+
 .account-message,
 .account-error {
   margin: 0;
@@ -114,7 +129,7 @@
   max-height: calc(100dvh - 32px);
 }
 
-.photo-dialog h2 {
+.account-header h2 {
   align-self: center;
   margin: 0;
   font-size: 1.125rem;

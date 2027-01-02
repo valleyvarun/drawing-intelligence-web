@@ -1,6 +1,7 @@
 function setupAccountPopup(client, configurationError = "") {
   const auth = client?.auth;
   const updatePhoto = client && setupProfilePhoto(client);
+  const updateContact = setupContactForm(client, showLogin);
   const headerButton = document.querySelector(".header-login");
   const headerError = document.querySelector(".account-error");
   const account = document.querySelector(".header-account");
@@ -11,15 +12,16 @@ function setupAccountPopup(client, configurationError = "") {
   dialog.setAttribute("aria-label", "Login or signup");
   dialog.innerHTML = `
     <div class="account-header">
-      <button type="button" aria-pressed="true">Login</button>
-      <button type="button" aria-pressed="false">Signup</button>
+      <button type="button" data-mode="login" aria-pressed="true">Login</button>
+      <button type="button" data-mode="signup" aria-pressed="false">Signup</button>
+      <h2 hidden></h2>
       <button type="button" class="account-close" aria-label="Close">&times;</button>
     </div>
     <form>
       <label>Email
         <input type="email" autocomplete="email" placeholder="you@example.com" required>
       </label>
-      <label>Password
+      <label><span>Password</span>
         <input type="password" autocomplete="current-password" required>
       </label>
       <label hidden>Confirm password
@@ -27,6 +29,7 @@ function setupAccountPopup(client, configurationError = "") {
       </label>
       <p class="account-message" role="status"></p>
       <button type="submit" class="button">Login</button>
+      <button type="button" class="account-link">Forgot password?</button>
     </form>
   `;
   document.body.append(dialog);
@@ -34,27 +37,55 @@ function setupAccountPopup(client, configurationError = "") {
   const form = dialog.querySelector("form");
   const email = form.querySelector('[type="email"]');
   const message = form.querySelector(".account-message");
-  const modes = dialog.querySelectorAll("[aria-pressed]");
+  const tabs = dialog.querySelectorAll("[data-mode]");
+  const title = dialog.querySelector("h2");
+  const passwordLabel = form.querySelector("label span");
   const [password, confirmation] = dialog.querySelectorAll('input[type="password"]');
   const action = dialog.querySelector(".button");
+  const recoveryLink = form.querySelector(".account-link");
+  // Supabase broadcasts recovery events to other tabs. Only the tab that
+  // opened the email link should prompt for a new password.
+  let recoveryLinkOpened = new URLSearchParams(location.hash.slice(1)).get("type") === "recovery";
+  let mode = "login";
   let signedIn = false;
   let pending = false;
   let accountId = null;
   let adminCheck = 0;
   let adminSession = null;
 
-  function selectMode(selected) {
-    const signup = selected === modes[1];
-    for (const mode of modes) {
-      mode.setAttribute("aria-pressed", String(mode === selected));
+  function showField(input, visible) {
+    input.closest("label").hidden = !visible;
+    input.disabled = !visible;
+    input.required = visible;
+  }
+
+  function selectMode(next) {
+    mode = next;
+    const normal = mode === "login" || mode === "signup";
+    const newPassword = mode === "signup" || mode === "reset";
+    for (const tab of tabs) {
+      tab.hidden = !normal;
+      tab.setAttribute("aria-pressed", String(tab.dataset.mode === mode));
     }
-    password.autocomplete = signup ? "new-password" : "current-password";
-    confirmation.disabled = !signup;
-    confirmation.required = signup;
-    confirmation.closest("label").hidden = !signup;
+    title.hidden = normal;
+    title.textContent = mode === "updated" ? "Password updated" : "Reset password";
+    dialog.setAttribute("aria-label", normal ? "Login or signup" : title.textContent);
+
+    showField(email, mode !== "updated");
+    email.readOnly = mode === "reset";
+    showField(password, mode === "login" || newPassword);
+    showField(confirmation, newPassword);
+    passwordLabel.textContent = mode === "reset" ? "New password" : "Password";
+    password.autocomplete = newPassword ? "new-password" : "current-password";
+    password.value = "";
     confirmation.value = "";
+    recoveryLink.hidden = mode !== "login" && mode !== "forgot";
+    recoveryLink.textContent = mode === "forgot" ? "Back to login" : "Forgot password?";
     message.textContent = configurationError;
-    action.textContent = selected.textContent;
+    action.textContent = {
+      login: "Login", signup: "Signup", forgot: "Send reset link",
+      reset: "Update password", updated: "Done",
+    }[mode];
   }
 
   function setAdmin(isAdmin) {
@@ -95,63 +126,126 @@ function setupAccountPopup(client, configurationError = "") {
     }, 0);
   }
 
-  function updateSession(session) {
+  function updateSession(event, session) {
     const user = session?.user;
+    const accountChanged = user?.id !== accountId;
     signedIn = Boolean(user);
     account.hidden = !signedIn;
     address.textContent = user?.email || "";
     updateAdminStatus(user?.id);
     updatePhoto?.(user);
+    updateContact(user);
     headerButton.textContent = signedIn ? "Sign Out" : "Login / Signup";
     headerButton.setAttribute("aria-haspopup", signedIn ? "false" : "dialog");
     headerButton.disabled = pending;
     headerError.textContent = "";
-    if (signedIn && dialog.open) dialog.close();
+
+    // Supabase validates the email link and supplies the recovery session.
+    // USER_UPDATED and token refreshes must not close its form mid-update.
+    if (event === "PASSWORD_RECOVERY" && recoveryLinkOpened && user) {
+      recoveryLinkOpened = false;
+      selectMode("reset");
+      email.value = user.email;
+      if (!dialog.open) dialog.showModal();
+      password.focus();
+    } else if (mode === "reset" || mode === "updated") {
+      if (accountChanged) dialog.close();
+    } else if (signedIn && dialog.open) {
+      dialog.close();
+    }
+
+    if (event === "INITIAL_SESSION") {
+      // A successful implicit callback has already cleared the fragment.
+      const params = new URLSearchParams(location.hash.slice(1));
+      if (params.get("type") === "recovery" || params.get("error_code") === "otp_expired") {
+        recoveryLinkOpened = false;
+        history.replaceState(history.state, "", location.pathname + location.search);
+        const notice = "This email link is invalid or has expired. Request a new link.";
+        if (signedIn) headerError.textContent = notice;
+        else {
+          selectMode("forgot");
+          message.textContent = notice;
+          showLogin();
+        }
+      }
+    }
   }
 
   function setPending(busy) {
     pending = busy;
     headerButton.disabled = busy;
     action.disabled = busy || !auth;
-    for (const mode of modes) mode.disabled = busy;
-    for (const input of form.querySelectorAll("input")) input.readOnly = busy;
+    for (const tab of tabs) tab.disabled = busy;
+    recoveryLink.disabled = busy;
+    email.readOnly = busy || mode === "reset";
+    password.readOnly = confirmation.readOnly = busy;
   }
 
   function errorMessage(error) {
+    if (error.status === 429) return "Please wait a moment before trying again.";
     if (error.name === "AuthRetryableFetchError" || error instanceof TypeError) {
       return "Could not reach Supabase. Check your connection and try again.";
     }
     return error.message || "Authentication failed. Please try again.";
   }
 
-  selectMode(modes[0]);
+  selectMode("login");
   action.disabled = !auth;
-  for (const mode of modes) {
-    mode.addEventListener("click", () => selectMode(mode));
+  for (const tab of tabs) {
+    tab.addEventListener("click", () => {
+      if (mode !== tab.dataset.mode) selectMode(tab.dataset.mode);
+    });
   }
+  recoveryLink.addEventListener("click", () => {
+    selectMode(mode === "login" ? "forgot" : "login");
+    email.focus();
+  });
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (!auth || pending) return;
-    const signup = !confirmation.disabled;
-    if (signup && password.value !== confirmation.value) {
+    if (mode === "updated") return dialog.close();
+    if (!confirmation.disabled && password.value !== confirmation.value) {
       message.textContent = "Passwords do not match. Please re-enter the confirmation.";
       confirmation.focus();
       return;
     }
 
-    const credentials = { email: email.value.trim(), password: password.value };
     setPending(true);
-    message.textContent = signup ? "Creating account…" : "Signing in…";
     try {
+      if (mode === "forgot") {
+        message.textContent = "Sending reset link…";
+        // Return to the site without the current section or query string.
+        const redirectTo = location.protocol === "file:" ? undefined : new URL(".", location.href).href;
+        const { error } = await auth.resetPasswordForEmail(email.value.trim(), { redirectTo });
+        if (error) throw error;
+        if (dialog.open && mode === "forgot") {
+          selectMode("login");
+          message.textContent = "If an account exists for this email, you'll receive a password reset link.";
+        }
+        return;
+      }
+      if (mode === "reset") {
+        message.textContent = "Updating password…";
+        const { error } = await auth.updateUser({ password: password.value });
+        if (error) throw error;
+        if (dialog.open && mode === "reset") {
+          selectMode("updated");
+          message.textContent = "Your password has been updated. You're signed in.";
+        }
+        return;
+      }
+
+      const signup = mode === "signup";
+      const credentials = { email: email.value.trim(), password: password.value };
+      message.textContent = signup ? "Creating account…" : "Signing in…";
       // The database trigger creates the profile when Supabase creates the user.
       const { data, error } = signup
         ? await auth.signUp(credentials)
         : await auth.signInWithPassword(credentials);
       if (error) throw error;
       if (signup && !data.session && dialog.open) {
-        selectMode(modes[0]);
-        password.value = "";
+        selectMode("login");
         message.textContent = "Check your email for a confirmation link. Confirm your address before signing in.";
       }
     } catch (error) {
@@ -161,12 +255,14 @@ function setupAccountPopup(client, configurationError = "") {
     }
   });
 
+  function showLogin() {
+    if (signedIn || dialog.open) return;
+    dialog.showModal();
+    email.focus();
+  }
+
   headerButton.addEventListener("click", async () => {
-    if (!signedIn) {
-      dialog.showModal();
-      email.focus();
-      return;
-    }
+    if (!signedIn) return showLogin();
     setPending(true);
     headerError.textContent = "";
     try {
@@ -181,12 +277,12 @@ function setupAccountPopup(client, configurationError = "") {
   dialog.querySelector(".account-close").addEventListener("click", () => dialog.close());
   dialog.addEventListener("close", () => {
     form.reset();
-    selectMode(modes[0]);
+    selectMode("login");
   });
 
   if (auth) {
-    auth.onAuthStateChange((_event, session) => updateSession(session));
+    auth.onAuthStateChange(updateSession);
   } else {
-    updateSession(null);
+    updateSession("INITIAL_SESSION", null);
   }
 }
